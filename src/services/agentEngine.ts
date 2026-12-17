@@ -902,8 +902,8 @@ export async function runAgentTurn(params: {
     .filter(Boolean)
     .join('\n');
 
-  // Route Google Gemini provider through local fallback (no server on Android)
-  if (provider.kind === 'GEMINI') {
+  // Route HARNESS and GEMINI providers through local fallback (no server on Android)
+  if (provider.kind === 'HARNESS' || provider.kind === 'GEMINI') {
     const localText = localHarnesResponse(prompt, fileList, mode, cavemanMode);
     const elapsed = Math.round(performance.now() - start);
     return {
