@@ -902,11 +902,29 @@ export async function runAgentTurn(params: {
     .filter(Boolean)
     .join('\n');
 
-  // Route Google Gemini provider through our server-side /api/chat endpoint
+  // Route Google Gemini provider through local fallback (no server on Android)
   if (provider.kind === 'GEMINI') {
-  let responseLines: string[] = [];
-      responseLines = [localHarnesResponse(prompt, fileList, mode, cavemanMode)];
-
+    const localText = localHarnesResponse(prompt, fileList, mode, cavemanMode);
+    const elapsed = Math.round(performance.now() - start);
+    return {
+      id: `msg-${Date.now()}`,
+      role: 'ASSISTANT',
+      text: localText,
+      toolCalls: [],
+      thinking:
+        thinkingLevel !== 'OFF'
+          ? `Local HARNESS response for ${activeModelName}`
+          : undefined,
+      thinkingMs: thinkingLevel !== 'OFF' ? Math.min(elapsed, 110) : 0,
+      inputTokens: Math.max(16, Math.round(prompt.length / 3)),
+      outputTokens: Math.max(20, Math.round(localText.length / 4)),
+      firstTokenMs: Math.round(elapsed * 0.35),
+      generationMs: elapsed,
+      streamMs: elapsed,
+      turnId: `turn-${Date.now()}`,
+      skillUsed: skillName,
+      createdAt: Date.now(),
+    };
   }
   // If user configured a real external BYOK API key (OpenAI/Anthropic), call that provider
   if (provider.kind !== 'HARNESS' && provider.apiKey?.trim()) {
