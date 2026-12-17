@@ -11,6 +11,13 @@ import {
   BUILD_WORKFLOW_PATH,
   validateBuildWorkflowYaml,
 } from './buildWorkflowService';
+import {
+  recordToolCallOutcome,
+  checkKnownFailuresBeforeCall,
+  buildToolPlan,
+  type ToolExecutionContext,
+} from './toolKnowledgeIntegration';
+import type { ToolExecutionStage } from '../types/knowledge';
 
 export interface ShellExecResult {
   exitCode: number;
@@ -905,7 +912,7 @@ export async function runAgentTurn(params: {
   // Route Google Gemini provider through our server-side /api/chat endpoint
   if (provider.kind === 'GEMINI') {
   let responseLines: string[] = [];
-      responseLines = [localHarnesResponse(prompt, fileList, mode, cavemanMode)];
+      responseLines = [localHarnesResponse(prompt, fileList, mode, cavemanMode ?? false)];
 
   }
   // If user configured a real external BYOK API key (OpenAI/Anthropic), call that provider
@@ -949,17 +956,70 @@ export async function runAgentTurn(params: {
   const toolCalls: ToolCallData[] = [];
   const turnId = `turn-${Date.now()}`;
   const isWorkspaceTaskIntent = nlu.intent !== 'GENERAL_QUERY' || Boolean(referencedFile);
+  let responseLines: string[] = [];
+
+  const ctx: ToolExecutionContext = {
+    turnId,
+    sessionId: undefined,
+    workspaceId: workspace.id,
+    skillName: skillName ?? null,
+  };
 
   if (isWorkspaceTaskIntent) {
     await new Promise((r) => setTimeout(r, 120));
-    toolCalls.push({
-      id: `tc-${Date.now()}-1`,
-      name: 'list_files',
-      argumentsJson: JSON.stringify({ path: '.' }),
-      status: 'completed',
-      durationMs: 14,
-      result: fileList.join('\n'),
-    });
+
+    // Check for known failures before calling list_files.
+    const listPlan = buildToolPlan(
+      'list_files',
+      'List workspace files before executing a task',
+      JSON.stringify({ path: '.' }),
+      'INTENT_PARSE',
+    );
+    const { matchedFailure: listMatched, warnings: listWarnings } = await checkKnownFailuresBeforeCall(listPlan, ctx);
+    if (listMatched?.rootCause === 'CONFIRMED') {
+      responseLines = [
+        `Blocked by a known confirmed failure: \`list_files\` at INTENT_PARSE (${listMatched.errorCode}).`,
+        `Corrective action: ${listMatched.correctiveAction}`,
+        '',
+        'Resolve this in the Knowledge Base before retrying.',
+      ];
+      const elapsed = Math.round(performance.now() - start);
+      return {
+        id: `msg-${Date.now()}`,
+        role: 'ASSISTANT',
+        text: responseLines.join('\n'),
+        toolCalls: [],
+        thinking: thinkingLevel !== 'OFF' ? `Blocked by known failure for list_files.` : undefined,
+        thinkingMs: thinkingLevel !== 'OFF' ? 110 : 0,
+        inputTokens: Math.max(16, Math.round(prompt.length / 3)),
+        outputTokens: Math.max(20, responseLines.join('\n').length / 4),
+        firstTokenMs: 75,
+        generationMs: elapsed,
+        streamMs: elapsed,
+        turnId,
+        skillUsed: skillName,
+        createdAt: Date.now(),
+      };
+    }
+
+    const trackedList = await recordToolCallOutcome(
+      {
+        toolName: 'list_files',
+        toolPurpose: 'List workspace files before executing a task',
+        argumentsJson: JSON.stringify({ path: '.' }),
+        argumentNames: ['path'],
+        requiredArguments: ['path'],
+        executionStage: 'INTENT_PARSE',
+      },
+      {
+        status: 'completed' as const,
+        result: fileList.join('\n'),
+        durationMs: 14,
+        retryCount: 0,
+      },
+      ctx,
+    );
+    toolCalls.push(trackedList.record);
   }
 
   // Plan mode returns a collaborative PlanApprovalCard for workspace tasks
@@ -1002,26 +1062,74 @@ export async function runAgentTurn(params: {
     };
   }
 
-  let responseLines: string[] = [];
-
   if (nlu.intent === 'DELETE_FILE') {
     const target = referencedFile || nlu.targetNewPath;
     if (target && workspace.files[target]) {
-      callbacks.onWorkspaceDelete?.([target]);
-      toolCalls.push({
-        id: `tc-${Date.now()}-2`,
-        name: 'delete_file',
-        argumentsJson: JSON.stringify({ path: target }),
-        status: 'completed',
-        durationMs: 16,
-        result: `Deleted ${target} from ${workspace.name}`,
-      });
-      responseLines = [
-        `Deleted \`${target}\` from **${workspace.name}**.`,
-        '',
-        `- Remaining tracked files: **${Math.max(0, fileList.length - 1)}**`,
-        `- Diff recorded in **Files Changed** (reopenable anytime).`,
-      ];
+      const deletePlan = buildToolPlan(
+        'delete_file',
+        'Delete a workspace file',
+        JSON.stringify({ path: target }),
+        'EXECUTION',
+      );
+      const { matchedFailure: delMatched, warnings: delWarnings } = await checkKnownFailuresBeforeCall(deletePlan, ctx);
+      if (delMatched?.rootCause === 'CONFIRMED') {
+        responseLines = [
+          `Blocked by a known confirmed failure: \`delete_file\` at EXECUTION (${delMatched.errorCode}).`,
+          `Corrective action: ${delMatched.correctiveAction}`,
+          '',
+          'Resolve this in the Knowledge Base before retrying.',
+        ];
+        const elapsed = Math.round(performance.now() - start);
+        return {
+          id: `msg-${Date.now()}`,
+          role: 'ASSISTANT',
+          text: responseLines.join('\n'),
+          toolCalls: [],
+          thinking: thinkingLevel !== 'OFF' ? `Blocked by known failure for delete_file.` : undefined,
+          thinkingMs: thinkingLevel !== 'OFF' ? 110 : 0,
+          inputTokens: Math.max(16, Math.round(prompt.length / 3)),
+          outputTokens: Math.max(20, responseLines.join('\n').length / 4),
+          firstTokenMs: 75,
+          generationMs: elapsed,
+          streamMs: elapsed,
+          turnId,
+          skillUsed: skillName,
+          createdAt: Date.now(),
+        };
+      }
+
+      const tracked = await recordToolCallOutcome(
+        {
+          toolName: 'delete_file',
+          toolPurpose: 'Delete a workspace file',
+          argumentsJson: JSON.stringify({ path: target }),
+          argumentNames: ['path'],
+          requiredArguments: ['path'],
+          executionStage: 'EXECUTION',
+        },
+        {
+          status: 'completed' as const,
+          result: `Deleted ${target} from ${workspace.name}`,
+          durationMs: 16,
+          retryCount: 0,
+        },
+        ctx,
+      );
+      if (tracked.record.status === 'completed') {
+        callbacks.onWorkspaceDelete?.([target]);
+        toolCalls.push(tracked.record);
+        responseLines = [
+          `Deleted \`${target}\` from **${workspace.name}**.`,
+          '',
+          `- Remaining tracked files: **${Math.max(0, fileList.length - 1)}**`,
+          `- Diff recorded in **Files Changed** (reopenable anytime).`,
+        ];
+      } else {
+        toolCalls.push(tracked.record);
+        responseLines = [
+          `Failed to delete \`${target}\`: ${tracked.record.result || 'unknown error'}`,
+        ];
+      }
     } else {
       responseLines = [
         `Could not delete \`${target || 'unspecified file'}\` because it does not exist in **${workspace.name}**.`,
@@ -1041,15 +1149,69 @@ export async function runAgentTurn(params: {
             ? 'npm test'
             : 'npm run build');
 
+    const shellPlan = buildToolPlan(
+      'run_shell',
+      'Execute a workspace shell command',
+      JSON.stringify({ command: cmdToRun }),
+      'EXECUTION',
+    );
+    const { matchedFailure: shellMatched, warnings: shellWarnings } = await checkKnownFailuresBeforeCall(shellPlan, ctx);
+    if (shellMatched?.rootCause === 'CONFIRMED') {
+      responseLines = [
+        `Blocked by a known confirmed failure: \`run_shell\` at EXECUTION (${shellMatched.errorCode}).`,
+        `Corrective action: ${shellMatched.correctiveAction}`,
+        '',
+        'Resolve this in the Knowledge Base before retrying.',
+      ];
+      const elapsed = Math.round(performance.now() - start);
+      return {
+        id: `msg-${Date.now()}`,
+        role: 'ASSISTANT',
+        text: responseLines.join('\n'),
+        toolCalls: [],
+        thinking: thinkingLevel !== 'OFF' ? `Blocked by known failure for run_shell.` : undefined,
+        thinkingMs: thinkingLevel !== 'OFF' ? 110 : 0,
+        inputTokens: Math.max(16, Math.round(prompt.length / 3)),
+        outputTokens: Math.max(20, responseLines.join('\n').length / 4),
+        firstTokenMs: 75,
+        generationMs: elapsed,
+        streamMs: elapsed,
+        turnId,
+        skillUsed: skillName,
+        createdAt: Date.now(),
+      };
+    }
+
     const shellRes = executeWorkspaceCommand(cmdToRun, workspace);
-    toolCalls.push({
-      id: `tc-${Date.now()}-2`,
-      name: 'run_shell',
-      argumentsJson: JSON.stringify({ command: cmdToRun }),
-      status: shellRes.exitCode === 0 ? 'completed' : 'error',
-      durationMs: 240,
-      result: shellRes.lines.join('\n'),
-    });
+    const shellOutcome = shellRes.exitCode === 0
+      ? { status: 'completed' as const, result: shellRes.lines.join('\n'), durationMs: 280 }
+      : { status: 'error' as const, errorCode: `EXIT_${shellRes.exitCode}`, errorMessage: shellRes.lines.join('\n'), durationMs: 280, exitCode: shellRes.exitCode };
+    const manualRecord = await recordToolCallOutcome(
+      {
+        toolName: 'run_shell',
+        toolPurpose: 'Execute a workspace shell command',
+        argumentsJson: JSON.stringify({ command: cmdToRun }),
+        argumentNames: ['command'],
+        requiredArguments: ['command'],
+        executionStage: 'EXECUTION',
+        apiEndpoint: null,
+        httpMethod: null,
+        requestPayload: null,
+        retryPolicy: 'none',
+        timeoutMs: 30000,
+      },
+      {
+        status: shellOutcome.status,
+        result: shellOutcome.result ?? undefined,
+        errorCode: shellOutcome.errorCode ?? undefined,
+        errorMessage: shellOutcome.errorMessage ?? undefined,
+        exitCode: shellRes.exitCode ?? undefined,
+        durationMs: shellOutcome.durationMs,
+        retryCount: 0,
+      },
+      ctx,
+    );
+    toolCalls.push(manualRecord.record);
 
     if (shellRes.exitCode !== 0) {
       const brokenPath =
@@ -1064,14 +1226,24 @@ export async function runAgentTurn(params: {
           .replace(/SYNTAX_ERROR/g, '// fixed')
           .replace(/BUILD_FAIL/g, '// fixed');
         callbacks.onWorkspaceWrite(brokenPath, cleaned);
-        toolCalls.push({
-          id: `tc-${Date.now()}-3`,
-          name: 'write_file',
-          argumentsJson: JSON.stringify({ path: brokenPath }),
-          status: 'completed',
-          durationMs: 24,
-          result: `Patched ${brokenPath}`,
-        });
+        const trackedWrite = await recordToolCallOutcome(
+          {
+            toolName: 'write_file',
+            toolPurpose: 'Patch a workspace file after a build failure',
+            argumentsJson: JSON.stringify({ path: brokenPath }),
+            argumentNames: ['path'],
+            requiredArguments: ['path', 'content'],
+            executionStage: 'EXECUTION',
+          },
+          {
+            status: 'completed' as const,
+            result: `Patched ${brokenPath}`,
+            durationMs: 24,
+            retryCount: 0,
+          },
+          ctx,
+        );
+        toolCalls.push(trackedWrite.record);
         const recheck = executeWorkspaceCommand(cmdToRun, {
           ...workspace,
           files: {

@@ -39,6 +39,16 @@ import {
 } from '../services/buildWorkflowService';
 import { computeLineDiff } from '../utils/diff';
 import { executeWorkspaceCommand, runAgentTurn } from '../services/agentEngine';
+import {
+  searchKnowledge,
+  listFailurePatterns,
+  recordMetaAdsFailureCase,
+  seedMetaAdsFailureCase,
+  getMetaAdsFailureCase,
+  listMetaAdsFailureCases,
+  clearKnowledgeBase,
+} from '../services/knowledgeBase';
+import type { ToolCallRecord, FailurePattern, MetaAdsFailureCase } from '../types/knowledge';
 
 const STORAGE_KEY = 'android_harness_web_state_v1';
 
@@ -331,6 +341,21 @@ interface HarnessContextValue {
   exportBackupJson: () => string;
   importBackupJson: (jsonText: string) => { ok: boolean; error?: string };
   resetAllData: () => void;
+
+  knowledgeBase: {
+    search: (query: { toolName?: string; errorCode?: string | null; limit?: number }) => Promise<{
+      records: import('../types/knowledge').ToolCallRecord[];
+      failures: import('../types/knowledge').FailurePattern[];
+      suggestedPayloads: string[];
+      warnings: string[];
+    }>;
+    listFailures: (query?: { toolName?: string; errorCode?: string | null; limit?: number }) => Promise<import('../types/knowledge').FailurePattern[]>;
+    recordMetaAdsFailureCase: (c: Omit<MetaAdsFailureCase, 'caseId'>) => Promise<MetaAdsFailureCase>;
+    seedMetaAdsFailureCase: () => Promise<import('../types/knowledge').MetaAdsFailureCase | null>;
+    getMetaAdsFailureCase: (caseId: string) => Promise<import('../types/knowledge').MetaAdsFailureCase | null>;
+    listMetaAdsFailureCases: () => Promise<import('../types/knowledge').MetaAdsFailureCase[]>;
+    clear: () => Promise<void>;
+  };
 }
 
 const HarnessContext = createContext<HarnessContextValue | null>(null);
@@ -378,6 +403,12 @@ export const HarnessProvider: React.FC<{ children: React.ReactNode }> = ({ child
       // ignore storage quota errors
     }
   }, [state]);
+
+  // Seed the Meta Ads failure case into the persistent Knowledge Base on first launch.
+  // This is idempotent: subsequent calls return the existing case.
+  useEffect(() => {
+    void seedMetaAdsFailureCase();
+  }, [seedMetaAdsFailureCase]);
 
   // Sync theme mode classes onto <html>
   useEffect(() => {
@@ -1339,6 +1370,23 @@ export const HarnessProvider: React.FC<{ children: React.ReactNode }> = ({ child
     navigate({ route: 'chat', sessionId: 'session-welcome' });
   };
 
+  const knowledgeBase = {
+    search: (query: { toolName?: string; errorCode?: string | null; limit?: number }) =>
+      searchKnowledge(query).then((r) => ({
+        records: r.records as ToolCallRecord[],
+        failures: r.failures as FailurePattern[],
+        suggestedPayloads: r.suggestedPayloads,
+        warnings: r.warnings,
+      })),
+    listFailures: (query?: { toolName?: string; errorCode?: string | null; limit?: number }) =>
+      listFailurePatterns(query ?? {}),
+    recordMetaAdsFailureCase: (c: Omit<MetaAdsFailureCase, 'caseId'>) => recordMetaAdsFailureCase(c),
+    seedMetaAdsFailureCase: () => seedMetaAdsFailureCase(),
+    getMetaAdsFailureCase: (caseId: string) => getMetaAdsFailureCase(caseId),
+    listMetaAdsFailureCases: () => listMetaAdsFailureCases(),
+    clear: () => clearKnowledgeBase(),
+  };
+
   return (
     <HarnessContext.Provider
       value={{
@@ -1412,6 +1460,7 @@ export const HarnessProvider: React.FC<{ children: React.ReactNode }> = ({ child
         exportBackupJson,
         importBackupJson,
         resetAllData,
+        knowledgeBase,
       }}
     >
       {children}
