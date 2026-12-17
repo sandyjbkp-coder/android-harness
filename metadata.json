@@ -1,0 +1,8 @@
+{
+  "name": "AndroidHarness",
+  "description": "AI workspace agent, developer terminal, code editor, automation scheduler, connectors hub, and marketing intelligence console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
