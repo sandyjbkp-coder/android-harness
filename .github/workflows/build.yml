@@ -72,6 +72,9 @@ jobs:
           npm ci || npm install
           npm run lint
           npm run build
+      - name: Copy web assets to Android project
+        run: |
+          npx cap copy android
 
       - name: Prepare Android Gradle project
         id: prepare_android
