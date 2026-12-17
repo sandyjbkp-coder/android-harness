@@ -927,7 +927,8 @@ export async function runAgentTurn(params: {
     };
   }
   // If user configured a real external BYOK API key (OpenAI/Anthropic), call that provider
-  if (provider.kind !== 'HARNESS' && provider.apiKey?.trim()) {
+  if (provider.kind === 'OPENAI' || provider.kind === 'ANTHROPIC' || provider.kind === 'OPENAI_COMPAT') {
+    if (provider.apiKey?.trim()) {
     try {
       const external = await callExternalProvider(provider, activeModelName, history, systemPrompt);
       if (external) {
@@ -961,7 +962,7 @@ export async function runAgentTurn(params: {
         isError: true,
         createdAt: Date.now(),
       };
-    }
+        }
   }
 
   const toolCalls: ToolCallData[] = [];
