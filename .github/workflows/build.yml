@@ -74,6 +74,7 @@ jobs:
           npm run build
       - name: Copy web assets to Android project
         run: |
+          npx cap sync android
           npx cap copy android
 
       - name: Prepare Android Gradle project
