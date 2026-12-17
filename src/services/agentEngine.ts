@@ -929,40 +929,42 @@ export async function runAgentTurn(params: {
   // If user configured a real external BYOK API key (OpenAI/Anthropic), call that provider
   if (provider.kind === 'OPENAI' || provider.kind === 'ANTHROPIC' || provider.kind === 'OPENAI_COMPAT') {
     if (provider.apiKey?.trim()) {
-    try {
-      const external = await callExternalProvider(provider, activeModelName, history, systemPrompt);
-      if (external) {
-        const elapsed = Math.round(performance.now() - start);
+      try {
+        const external = await callExternalProvider(provider, activeModelName, history, systemPrompt);
+        if (external) {
+          const elapsed = Math.round(performance.now() - start);
+          return {
+            id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            role: 'ASSISTANT',
+            text: external.text,
+            toolCalls: [],
+            thinking:
+              thinkingLevel !== 'OFF'
+                ? `Evaluated workspace context (${fileList.length} files) and routed request through ${provider.name} (${activeModelName}).`
+                : undefined,
+            thinkingMs: thinkingLevel !== 'OFF' ? Math.min(elapsed, 420) : 0,
+            inputTokens: external.inputTokens ?? Math.round(prompt.length / 3),
+            outputTokens: external.outputTokens ?? Math.round(external.text.length / 4),
+            firstTokenMs: Math.round(elapsed * 0.35),
+            generationMs: elapsed,
+            streamMs: elapsed,
+            skillUsed: skillName,
+            createdAt: Date.now(),
+          };
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'External provider request failed';
         return {
-          id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          id: `msg-${Date.now()}`,
           role: 'ASSISTANT',
-          text: external.text,
+          text: `Provider error from **${provider.name}**: ${msg}\n\nCheck your API key under **Providers** or switch back to **Harness Workspace Engine**.`,
           toolCalls: [],
-          thinking:
-            thinkingLevel !== 'OFF'
-              ? `Evaluated workspace context (${fileList.length} files) and routed request through ${provider.name} (${activeModelName}).`
-              : undefined,
-          thinkingMs: thinkingLevel !== 'OFF' ? Math.min(elapsed, 420) : 0,
-          inputTokens: external.inputTokens ?? Math.round(prompt.length / 3),
-          outputTokens: external.outputTokens ?? Math.round(external.text.length / 4),
-          firstTokenMs: Math.round(elapsed * 0.35),
-          generationMs: elapsed,
-          streamMs: elapsed,
-          skillUsed: skillName,
+          isError: true,
           createdAt: Date.now(),
         };
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'External provider request failed';
-      return {
-        id: `msg-${Date.now()}`,
-        role: 'ASSISTANT',
-        text: `Provider error from **${provider.name}**: ${msg}\n\nCheck your API key under **Providers** or switch back to **Harness Workspace Engine**.`,
-        toolCalls: [],
-        isError: true,
-        createdAt: Date.now(),
-      };
-        }
+    }
+    // No API key configured, fall through to local response
   }
 
   const toolCalls: ToolCallData[] = [];
