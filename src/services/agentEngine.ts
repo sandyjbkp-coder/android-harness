@@ -583,7 +583,7 @@ function inferTargetPathFromPrompt(prompt: string): string {
   const lower = prompt.toLowerCase();
   const componentMatch = prompt.match(/\b([A-Z][a-zA-Z0-9]+)\s*(?:component|widget|card|modal|screen|banner)\b/);
   if (componentMatch?.[1]) {
-    return `src/components/${componentMatch[1]}.tsx`;
+    return `src/components/${componentMatch[1]}.tsx";
   }
   const slugWords = lower
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -618,15 +618,15 @@ function inferTargetPathFromPrompt(prompt: string): string {
     const pascal = (slugWords[0] || 'Custom')
       .replace(/^[a-z]/, (c) => c.toUpperCase())
       .replace(/[^a-zA-Z0-9]/g, '');
-    return `src/components/${pascal}.tsx`;
+    return `src/components/${pascal}.tsx";
   }
   if (/\b(helper|util|function|ts|typescript|math|formatter|validator)\b/.test(lower)) {
-    return `src/utils/${slug}.ts`;
+    return `src/utils/${slug}.ts";
   }
   if (/\b(json|config)\b/.test(lower)) {
-    return `${slug}.config.json`;
+    return `${slug}.config.json";
   }
-  return `src/notes/${slug}.md`;
+  return `src/notes/${slug}.md";
 }
 
 function generateCreatedFileContent(targetPath: string, prompt: string): string {
@@ -636,20 +636,20 @@ function generateCreatedFileContent(targetPath: string, prompt: string): string 
     const compName = rawName.replace(/[^a-zA-Z0-9]/g, '').replace(/^[a-z]/, (c) => c.toUpperCase()) || 'GeneratedWidget';
     const isCounter = lower.includes('counter');
     if (isCounter) {
-      return `import React, { useState } from 'react';\n\nexport interface ${compName}Props {\n  initialValue?: number;\n  label?: string;\n}\n\nexport const ${compName}: React.FC<${compName}Props> = ({\n  initialValue = 0,\n  label = 'Counter',\n}) => {\n  const [count, setCount] = useState(initialValue);\n\n  return (\n    <div className="inline-flex items-center gap-3 rounded-xl border px-4 py-2">\n      <span className="text-sm font-medium">{label}:</span>\n      <button type="button" onClick={() => setCount((c) => c - 1)}>-</button>\n      <strong className="font-mono tabular-nums">{count}</strong>\n      <button type="button" onClick={() => setCount((c) => c + 1)}>+</button>\n    </div>\n  );\n};\n`;
+      return `import React, { useState } from 'react';\n\nexport interface ${compName}Props {\n  initialValue?: number;\n  label?: string;\n}\n\nexport const ${compName}: React.FC<${compName}Props> = ({\n  initialValue = 0,\n  label = 'Counter',\n}) => {\n  const [count, setCount] = useState(initialValue);\n\n  return (\n    <div className="inline-flex items-center gap-3 rounded-xl border px-4 py-2">\n      <span className="text-sm font-medium">{label}:</span>\n      <button type="button" onClick={() => setCount((c) => c - 1)}>-</button>\n      <strong className="font-mono tabular-nums">{count}</strong>\n      <button type="button" onClick={() => setCount((c) => c + 1)}>+</button>\n    </div>\n  );\n};\n";
     }
-    return `import React from 'react';\n\nexport interface ${compName}Props {\n  title?: string;\n  subtitle?: string;\n}\n\nexport const ${compName}: React.FC<${compName}Props> = ({\n  title = '${compName}',\n  subtitle = ${JSON.stringify(prompt.slice(0, 120))},\n}) => {\n  return (\n    <section className="rounded-2xl border p-4 space-y-1.5">\n      <h2 className="text-sm font-semibold">{title}</h2>\n      <p className="text-xs opacity-80">{subtitle}</p>\n    </section>\n  );\n};\n`;
+    return `import React from 'react';\n\nexport interface ${compName}Props {\n  title?: string;\n  subtitle?: string;\n}\n\nexport const ${compName}: React.FC<${compName}Props> = ({\n  title = '${compName}',\n  subtitle = ${JSON.stringify(prompt.slice(0, 120))},\n}) => {\n  return (\n    <section className="rounded-2xl border p-4 space-y-1.5">\n      <h2 className="text-sm font-semibold">{title}</h2>\n      <p className="text-xs opacity-80">{subtitle}</p>\n    </section>\n  );\n};\n";
   }
 
   if (targetPath.endsWith('.ts')) {
     if (/\b(add|sum|multiply|subtract|divide|math|calc)\b/.test(lower)) {
-      return `export function add(a: number, b: number): number {\n  return a + b;\n}\n\nexport function subtract(a: number, b: number): number {\n  return a - b;\n}\n\nexport function multiply(a: number, b: number): number {\n  return a * b;\n}\n\nexport function divide(a: number, b: number): number {\n  if (b === 0) throw new Error('Division by zero');\n  return a / b;\n}\n`;
+      return `export function add(a: number, b: number): number {\n  return a + b;\n}\n\nexport function subtract(a: number, b: number): number {\n  return a - b;\n}\n\nexport function multiply(a: number, b: number): number {\n  return a * b;\n}\n\nexport function divide(a: number, b: number): number {\n  if (b === 0) throw new Error('Division by zero');\n  return a / b;\n}\n";
     }
     const fnMatch = prompt.match(
       /\b(?:function\s+([a-zA-Z_][a-zA-Z0-9_]*)|([a-zA-Z_][a-zA-Z0-9_]*)\s+function)\b/i,
     );
     const fnName = fnMatch?.[1] || fnMatch?.[2] || 'runHelper';
-    return `/**\n * Generated for: ${prompt.replace(/\*\//g, '')}\n */\nexport function ${fnName}(input: string): string {\n  return input.trim();\n}\n`;
+    return `/**\n * Generated for: ${prompt.replace(/\*\//g, '')}\n */\nexport function ${fnName}(input: string): string {\n  return input.trim();\n}\n";
   }
 
   if (targetPath.endsWith('.json')) {
@@ -664,7 +664,7 @@ function generateCreatedFileContent(targetPath: string, prompt: string): string 
     ) + '\n';
   }
 
-  return `# ${targetPath.split('/').pop()}\n\nRequested task: ${prompt}\n\n- Created in AndroidHarness workspace at ${new Date().toISOString()}\n`;
+  return `# ${targetPath.split('/').pop()}\n\nRequested task: ${prompt}\n\n- Created in AndroidHarness workspace at ${new Date().toISOString()}\n";
 }
 
 function applyUpdateToExistingFile(targetPath: string, existing: string, prompt: string): string {
@@ -681,12 +681,12 @@ function applyUpdateToExistingFile(targetPath: string, existing: string, prompt:
       parsed._lastUpdatedNote = prompt;
       return JSON.stringify(parsed, null, 2) + '\n';
     } catch {
-      return `${existing.trimEnd()}\n`;
+      return `${existing.trimEnd()}\n";
     }
   }
 
   if (targetPath.endsWith('.md')) {
-    return `${existing.trimEnd()}\n\n## Update\n\n- ${prompt}\n`;
+    return `${existing.trimEnd()}\n\n## Update\n\n- ${prompt}\n";
   }
 
   if (targetPath.endsWith('.ts') || targetPath.endsWith('.tsx')) {
@@ -695,12 +695,12 @@ function applyUpdateToExistingFile(targetPath: string, existing: string, prompt:
     );
     const matchedFn = fnMatch?.[1] || fnMatch?.[2];
     if (matchedFn && !existing.includes(`function ${matchedFn}`)) {
-      return `${existing.trimEnd()}\n\nexport function ${matchedFn}(value: string): string {\n  // ${prompt.replace(/\n/g, ' ')}\n  return value.trim();\n}\n`;
+      return `${existing.trimEnd()}\n\nexport function ${matchedFn}(value: string): string {\n  // ${prompt.replace(/\n/g, ' ')}\n  return value.trim();\n}\n";
     }
-    return `${existing.trimEnd()}\n\n// Updated: ${prompt.replace(/\n/g, ' ')}\n`;
+    return `${existing.trimEnd()}\n\n// Updated: ${prompt.replace(/\n/g, ' ')}\n";
   }
 
-  return `${existing.trimEnd()}\n# Updated: ${prompt.replace(/\n/g, ' ')}\n`;
+  return `${existing.trimEnd()}\n# Updated: ${prompt.replace(/\n/g, ' ')}\n";
 }
 
 function tryEvaluateMathExpression(prompt: string): string | null {
@@ -714,7 +714,7 @@ function tryEvaluateMathExpression(prompt: string): string | null {
     // Safe arithmetic only: regex above allows strictly digits, whitespace, parentheses, and arithmetic operators
     const result = Function(`"use strict"; return (${cleaned});`)() as unknown;
     if (typeof result === 'number' && Number.isFinite(result)) {
-      return `\`${cleaned}\` = **${Number.isInteger(result) ? result : Number(result.toFixed(6))}**`;
+      return `\`${cleaned}\` = **${Number.isInteger(result) ? result : Number(result.toFixed(6))}**";
     }
   } catch {
     return null;
@@ -839,7 +839,7 @@ function localHarnesResponse(
       ? `Files:
 ${files}${more}`
       : `Workspace files (${fileList.length} total):
-${files}${more}`;
+${files}${more}";
   }
 
   // Terminal/shell
@@ -853,31 +853,31 @@ ${files}${more}`;
   if (lower.includes("help") || lower.includes("kya kar sakta") || lower.includes("capabilit") || lower.includes("feature") || lower.includes("what can you") || lower.includes("function") || lower.includes("tum kya") || lower.includes("aap kya")) {
     return cavemanMode
       ? "Capabilities: Build APK, file read/write/list, terminal exec, workspace search, chat, plan mode."
-      : `**AndroidHarness Local Engine Capabilities:**
+      : "**AndroidHarness Local Engine Capabilities:**
 
 📦 **Build & Deploy**
-- \`build karo\` / \`apk banao\` → Gradle debug APK build
-- \`gradlew assembleDebug\` → Manual build command
+- `build karo` / `apk banao` → Gradle debug APK build
+- `gradlew assembleDebug` → Manual build command
 
 📁 **File Operations**
-- \`files list karo\` / \`workspace dikhao\` → List all workspace files
-- \`read <filename>\` → Read file contents
-- \`edit <filename>\` → Edit file (via tool calls)
+- `files list karo` / `workspace dikhao` → List all workspace files
+- `read <filename>` → Read file contents
+- `edit <filename>` → Edit file (via tool calls)
 
 💻 **Terminal**
-- \`terminal kholo\` / \`shell\` → Execute shell commands
+- `terminal kholo` / `shell` → Execute shell commands
 - Supports: ls, cat, pwd, grep, find, mkdir, rm, cp, mv, git, npm, etc.
 
 💬 **Chat & Planning**
 - General questions (Hinglish/English)
-- \`plan mode\` → Collaborative task planning
-- \`caveman mode\` → Ultra-concise responses
+- `plan mode` → Collaborative task planning
+- `caveman mode` → Ultra-concise responses
 
 🔍 **Workspace Intelligence**
 - File search, code navigation
 - Build verification, lint checks
 
-**Try:** "build karo", "src/main.tsx padho", "terminal mein ls chalao", "plan mode on karo"`;
+**Try:** "build karo", "src/main.tsx padho", "terminal mein ls chalao", "plan mode on karo"";
   }
 
   // Code explanation / what is X
@@ -885,7 +885,7 @@ ${files}${more}`;
     const topic = prompt.replace(/^(what is|explain|how does|kaise|kya hai|samjhao)\s+/i, "").trim();
     return cavemanMode
       ? `Topic: ${topic || "general"}. Local mode - limited explanation.`
-      : `**Local Explanation for: ${topic || "your question"}**
+      : "**Local Explanation for: ${topic || "your question"}**
 
 Main server-side AI ke bina chal raha hoon. Detailed explanation ke liye:
 1. **Providers screen** mein OpenAI/Anthropic API key add karein
@@ -894,14 +894,14 @@ Main server-side AI ke bina chal raha hoon. Detailed explanation ke liye:
 Abhi main basic workspace tasks kar sakta hoon:
 - File read/edit, terminal commands, build, planning
 
-Specific file explain karna ho to: \`read <filename>\` bolo.`;
+Specific file explain karna ho to: `read <filename>` bolo.";
   }
 
   // Settings / config
   if (lower.includes("setting") || lower.includes("config") || lower.includes("provider") || lower.includes("model") || lower.includes("api key")) {
     return cavemanMode
       ? "Settings: Providers screen se API key add karo. Model switch karo."
-      : `**Settings & Providers**
+      : "**Settings & Providers**"
 
 **Model Providers** (Settings → Model Providers):
 - **Harness Workspace Engine** (Free, Local) - Current
@@ -910,9 +910,9 @@ Specific file explain karna ho to: \`read <filename>\` bolo.`;
 - **Anthropic Claude** - Add API key in Providers screen
 - **Custom OpenAI-compatible** - Add base URL + API key
 
-**Active Provider:** \`${prompt.includes("harness") ? "Harness (Local)" : "Check Settings"}\`
+**Active Provider:** ${prompt.includes("harness") ? "Harness (Local)" : "Check Settings"}\`
 
-To change: Open sidebar → Settings → Model Providers → Add/Select provider.`;
+To change: Open sidebar → Settings → Model Providers → Add/Select provider.";
   }
 
   // Git / version control
@@ -920,32 +920,32 @@ To change: Open sidebar → Settings → Model Providers → Add/Select provider
     return cavemanMode
       ? "Git: terminal mein git commands chalao - status, add, commit, push."
       : "**Git Operations** (via terminal):
-- \`git status\` - Working tree status
-- \`git add .\` - Stage all changes
+- `git status` - Working tree status
+- `git add .` - Stage all changes
 - \`git commit -m \"msg\"\` - Commit
-- \`git push\` - Push to remote
-- \`git pull\` - Pull changes
-- \`git log --oneline -10\` - Recent commits
+- `git push` - Push to remote
+- `git pull` - Pull changes
+- `git log --oneline -10` - Recent commits
 
-Run via: \`terminal kholo\` then type git commands.";
+Run via: `terminal kholo` then type git commands.";
   }
 
   // Default fallback
   return cavemanMode
     ? `Samajh nahi aaya: "${prompt}". Try: build, file list, terminal, help, settings, git.`
-    : `Main yahan local mode mein hoon. Server-side AI configure nahi hai.
+    : "Main yahan local mode mein hoon. Server-side AI configure nahi hai.
 
 **Try these commands:**
-- \`build karo\` / \`apk banao\` - Build Android APK
-- \`files list karo\` / \`workspace dikhao\` - List files
-- \`read src/main.tsx\` - Read a file
-- \`terminal kholo\` - Run shell commands
-- \`help\` / \`kya kar sakta hoon\` - Full capabilities
-- \`settings\` / \`provider\` - Model provider info
-- \`git status\` - Git operations
-- \`plan mode on\` - Task planning
+- `build karo` / `apk banao` - Build Android APK
+- `files list karo` / `workspace dikhao` - List files
+- `read src/main.tsx` - Read a file
+- `terminal kholo` - Run shell commands
+- `help` / `kya kar sakta hoon` - Full capabilities
+- `settings` / `provider` - Model provider info
+- `git status` - Git operations
+- `plan mode on` - Task planning
 
-**For full AI:** Add OpenAI/Anthropic API key in Settings → Model Providers, or configure Gemini server.`;
+**For full AI:** Add OpenAI/Anthropic API key in Settings → Model Providers, or configure Gemini server.";
 }
 
 
@@ -1061,7 +1061,7 @@ export async function runAgentTurn(params: {
   }
 
   const toolCalls: ToolCallData[] = [];
-  const turnId = `turn-${Date.now()}`;
+  const turnId = `turn-${Date.now()}";
   const isWorkspaceTaskIntent = nlu.intent !== 'GENERAL_QUERY' || Boolean(referencedFile);
 
   if (isWorkspaceTaskIntent) {
@@ -1287,7 +1287,7 @@ export async function runAgentTurn(params: {
     });
     responseLines = summarizeWorkspaceFile(referencedFile, content);
   } else if (nlu.intent === 'SUBAGENT_AUDIT') {
-    const subPrompt = `Audit ${workspace.name} files and summarize architecture`;
+    const subPrompt = `Audit ${workspace.name} files and summarize architecture";
     const workflow = workspace.files[BUILD_WORKFLOW_PATH];
     const wfStatus = workflow
       ? validateBuildWorkflowYaml(workflow.content).ok
