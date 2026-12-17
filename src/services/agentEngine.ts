@@ -905,7 +905,7 @@ export async function runAgentTurn(params: {
   // Route Google Gemini provider through our server-side /api/chat endpoint
   if (provider.kind === 'GEMINI') {
   let responseLines: string[] = [];
-      responseLines = [localHarnesResponse(prompt, fileList, mode, cavemanMode)];
+      responseLines = [localHarnesResponse(prompt, fileList, mode, cavemanMode ?? false)];
 
   }
   // If user configured a real external BYOK API key (OpenAI/Anthropic), call that provider
