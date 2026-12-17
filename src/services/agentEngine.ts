@@ -813,7 +813,7 @@ function localHarnesResponse(
   prompt: string,
   fileList: string[],
   mode: AgentMode,
-  cavemanMode: boolean,
+  cavemanMode: boolean | undefined,
 ): string {
   const lower = prompt.toLowerCase();
 
