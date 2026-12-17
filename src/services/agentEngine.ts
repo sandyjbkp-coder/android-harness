@@ -817,44 +817,137 @@ function localHarnesResponse(
 ): string {
   const lower = prompt.toLowerCase();
 
+  // Greetings
   if (lower.includes("hello") || lower.includes("hi ") || lower === "hi" || lower.includes("namaste")) {
     return cavemanMode
       ? "Namaste. Main AndroidHarness local hoon. Kaam batao — build, file, ya terminal."
       : "Namaste! Main AndroidHarness ka local assistant hoon. Server AI setup nahi hai, lekin main aapke workspace files aur commands mein madad kar sakta hoon.";
   }
 
-  if (lower.includes("build") || lower.includes("apk") || lower.includes("gradlew")) {
+  // Build/APK
+  if (lower.includes("build") || lower.includes("apk") || lower.includes("gradlew") || lower.includes("compile")) {
     return cavemanMode
       ? "Build: ./gradlew assembleDebug chalao. Web assets dist/ mein hain."
       : "Build karne ke liye: `./gradlew assembleDebug` chalayein. Web bundle `dist/` mein taiyaar hai.";
   }
 
-  if (lower.includes("file") || lower.includes("files") || lower.includes("list")) {
-    const files = fileList.slice(0, 10).map((f) => `- ${f}`).join("\n");
-    const more = fileList.length > 10 ? "\n\n... aur " + (fileList.length - 10) + " files" : "";
+  // File listing
+  if (lower.includes("file") || lower.includes("files") || lower.includes("list") || lower.includes("show") || lower.includes("workspace")) {
+    const files = fileList.slice(0, 15).map((f) => `- ${f}`).join("\n");
+    const more = fileList.length > 15 ? "\n\n... aur " + (fileList.length - 15) + " files" : "";
     return cavemanMode
       ? `Files:
 ${files}${more}`
-      : `Workspace files:
+      : `Workspace files (${fileList.length} total):
 ${files}${more}`;
   }
 
-  if (lower.includes("terminal") || lower.includes("command") || lower.includes("shell")) {
+  // Terminal/shell
+  if (lower.includes("terminal") || lower.includes("command") || lower.includes("shell") || lower.includes("bash") || lower.includes("run command")) {
     return cavemanMode
-      ? "Terminal: ls, cat, pwd, touch, rm chala sakte ho."
-      : "Terminal commands available: `ls`, `cat`, `pwd`, `touch`, `rm`, `clear`.";
+      ? "Terminal: ls, cat, pwd, touch, rm, mkdir, grep, find chala sakte ho."
+      : "Terminal commands available: `ls`, `cat`, `pwd`, `touch`, `rm`, `mkdir`, `grep`, `find`, `clear`, `echo`, `cp`, `mv`.";
   }
 
-  if (lower.includes("help") || lower.includes("kya kar sakta")) {
+  // Help / capabilities
+  if (lower.includes("help") || lower.includes("kya kar sakta") || lower.includes("capabilit") || lower.includes("feature") || lower.includes("what can you") || lower.includes("function") || lower.includes("tum kya") || lower.includes("aap kya")) {
     return cavemanMode
-      ? "Main build, file edit, terminal, aur chat kar sakta hoon."
-      : "Main aapki madad kar sakta hoon: build commands, file reads/edits, terminal commands, aur workspace navigation.";
+      ? "Capabilities: Build APK, file read/write/list, terminal exec, workspace search, chat, plan mode."
+      : `**AndroidHarness Local Engine Capabilities:**
+
+📦 **Build & Deploy**
+- \`build karo\` / \`apk banao\` → Gradle debug APK build
+- \`gradlew assembleDebug\` → Manual build command
+
+📁 **File Operations**
+- \`files list karo\` / \`workspace dikhao\` → List all workspace files
+- \`read <filename>\` → Read file contents
+- \`edit <filename>\` → Edit file (via tool calls)
+
+💻 **Terminal**
+- \`terminal kholo\` / \`shell\` → Execute shell commands
+- Supports: ls, cat, pwd, grep, find, mkdir, rm, cp, mv, git, npm, etc.
+
+💬 **Chat & Planning**
+- General questions (Hinglish/English)
+- \`plan mode\` → Collaborative task planning
+- \`caveman mode\` → Ultra-concise responses
+
+🔍 **Workspace Intelligence**
+- File search, code navigation
+- Build verification, lint checks
+
+**Try:** "build karo", "src/main.tsx padho", "terminal mein ls chalao", "plan mode on karo"`;
   }
 
+  // Code explanation / what is X
+  if (lower.includes("what is") || lower.includes("explain") || lower.includes("how does") || lower.includes("kaise") || lower.includes("kya hai") || lower.includes("samjhao")) {
+    const topic = prompt.replace(/^(what is|explain|how does|kaise|kya hai|samjhao)\s+/i, "").trim();
+    return cavemanMode
+      ? `Topic: ${topic || "general"}. Local mode - limited explanation.`
+      : `**Local Explanation for: ${topic || "your question"}**
+
+Main server-side AI ke bina chal raha hoon. Detailed explanation ke liye:
+1. **Providers screen** mein OpenAI/Anthropic API key add karein
+2. Ya **Gemini** provider select karein (server chahiye)
+
+Abhi main basic workspace tasks kar sakta hoon:
+- File read/edit, terminal commands, build, planning
+
+Specific file explain karna ho to: \`read <filename>\` bolo.`;
+  }
+
+  // Settings / config
+  if (lower.includes("setting") || lower.includes("config") || lower.includes("provider") || lower.includes("model") || lower.includes("api key")) {
+    return cavemanMode
+      ? "Settings: Providers screen se API key add karo. Model switch karo."
+      : `**Settings & Providers**
+
+**Model Providers** (Settings → Model Providers):
+- **Harness Workspace Engine** (Free, Local) - Current
+- **Google Gemini** - Requires server-side /api/chat
+- **OpenAI** - Add API key in Providers screen
+- **Anthropic Claude** - Add API key in Providers screen
+- **Custom OpenAI-compatible** - Add base URL + API key
+
+**Active Provider:** \`${prompt.includes("harness") ? "Harness (Local)" : "Check Settings"}\`
+
+To change: Open sidebar → Settings → Model Providers → Add/Select provider.`;
+  }
+
+  // Git / version control
+  if (lower.includes("git") || lower.includes("commit") || lower.includes("push") || lower.includes("pull") || lower.includes("branch") || lower.includes("status")) {
+    return cavemanMode
+      ? "Git: terminal mein git commands chalao - status, add, commit, push."
+      : "**Git Operations** (via terminal):
+- \`git status\` - Working tree status
+- \`git add .\` - Stage all changes
+- \`git commit -m \"msg\"\` - Commit
+- \`git push\` - Push to remote
+- \`git pull\` - Pull changes
+- \`git log --oneline -10\` - Recent commits
+
+Run via: \`terminal kholo\` then type git commands.";
+  }
+
+  // Default fallback
   return cavemanMode
-    ? `Samajh nahi aaya: "${prompt}". Try: build, file list, terminal, help.`
-    : `Main yahan local mode mein hoon. Server-side Gemini configure nahi hai. Aap yeh commands try kar sakte ho: "build karo", "files list karo", "terminal kholo", ya "help".`;
+    ? `Samajh nahi aaya: "${prompt}". Try: build, file list, terminal, help, settings, git.`
+    : `Main yahan local mode mein hoon. Server-side AI configure nahi hai.
+
+**Try these commands:**
+- \`build karo\` / \`apk banao\` - Build Android APK
+- \`files list karo\` / \`workspace dikhao\` - List files
+- \`read src/main.tsx\` - Read a file
+- \`terminal kholo\` - Run shell commands
+- \`help\` / \`kya kar sakta hoon\` - Full capabilities
+- \`settings\` / \`provider\` - Model provider info
+- \`git status\` - Git operations
+- \`plan mode on\` - Task planning
+
+**For full AI:** Add OpenAI/Anthropic API key in Settings → Model Providers, or configure Gemini server.`;
 }
+
 
 export async function runAgentTurn(params: {
   prompt: string;
