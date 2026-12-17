@@ -807,6 +807,55 @@ async function callServerGeminiChat(params: {
   };
 }
 
+
+
+function localHarnesResponse(
+  prompt: string,
+  fileList: string[],
+  mode: AgentMode,
+  cavemanMode: boolean,
+): string {
+  const lower = prompt.toLowerCase();
+
+  if (lower.includes("hello") || lower.includes("hi ") || lower === "hi" || lower.includes("namaste")) {
+    return cavemanMode
+      ? "Namaste. Main AndroidHarness local hoon. Kaam batao — build, file, ya terminal."
+      : "Namaste! Main AndroidHarness ka local assistant hoon. Server AI setup nahi hai, lekin main aapke workspace files aur commands mein madad kar sakta hoon.";
+  }
+
+  if (lower.includes("build") || lower.includes("apk") || lower.includes("gradlew")) {
+    return cavemanMode
+      ? "Build: ./gradlew assembleDebug chalao. Web assets dist/ mein hain."
+      : "Build karne ke liye: `./gradlew assembleDebug` chalayein. Web bundle `dist/` mein taiyaar hai.";
+  }
+
+  if (lower.includes("file") || lower.includes("files") || lower.includes("list")) {
+    const files = fileList.slice(0, 10).map((f) => `- ${f}`).join("\n");
+    const more = fileList.length > 10 ? "\n\n... aur " + (fileList.length - 10) + " files" : "";
+    return cavemanMode
+      ? `Files:
+${files}${more}`
+      : `Workspace files:
+${files}${more}`;
+  }
+
+  if (lower.includes("terminal") || lower.includes("command") || lower.includes("shell")) {
+    return cavemanMode
+      ? "Terminal: ls, cat, pwd, touch, rm chala sakte ho."
+      : "Terminal commands available: `ls`, `cat`, `pwd`, `touch`, `rm`, `clear`.";
+  }
+
+  if (lower.includes("help") || lower.includes("kya kar sakta")) {
+    return cavemanMode
+      ? "Main build, file edit, terminal, aur chat kar sakta hoon."
+      : "Main aapki madad kar sakta hoon: build commands, file reads/edits, terminal commands, aur workspace navigation.";
+  }
+
+  return cavemanMode
+    ? `Samajh nahi aaya: "${prompt}". Try: build, file list, terminal, help.`
+    : `Main yahan local mode mein hoon. Server-side Gemini configure nahi hai. Aap yeh commands try kar sakte ho: "build karo", "files list karo", "terminal kholo", ya "help".`;
+}
+
 export async function runAgentTurn(params: {
   prompt: string;
   history: ChatMessage[];
@@ -855,49 +904,10 @@ export async function runAgentTurn(params: {
 
   // Route Google Gemini provider through our server-side /api/chat endpoint
   if (provider.kind === 'GEMINI') {
-    try {
-      const aiResult = await callServerGeminiChat({
-        prompt,
-        history,
-        systemInstruction: systemPrompt,
-        thinkingLevel,
-        cavemanMode,
-        model: activeModelName,
-        fetchImpl,
-      });
-      const elapsed = Math.round(performance.now() - start);
-      return {
-        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        role: 'ASSISTANT',
-        text: aiResult.text,
-        toolCalls: [],
-        thinking:
-          thinkingLevel !== 'OFF'
-            ? aiResult.thinking ||
-              `Evaluated workspace context (${fileList.length} files) and routed request through server-side Gemini (${aiResult.model}).`
-            : undefined,
-        thinkingMs: thinkingLevel !== 'OFF' ? Math.min(elapsed, 420) : 0,
-        inputTokens: Math.max(16, Math.round(prompt.length / 3)),
-        outputTokens: Math.max(20, Math.round(aiResult.text.length / 4)),
-        firstTokenMs: Math.round(elapsed * 0.35),
-        generationMs: elapsed,
-        streamMs: elapsed,
-        skillUsed: skillName,
-        createdAt: Date.now(),
-      };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Server Gemini request failed';
-      return {
-        id: `msg-${Date.now()}`,
-        role: 'ASSISTANT',
-        text: `**Gemini API Error (${activeModelName}):** ${msg}`,
-        toolCalls: [],
-        isError: true,
-        createdAt: Date.now(),
-      };
-    }
-  }
+  let responseLines: string[] = [];
+      responseLines = [localHarnesResponse(prompt, fileList, mode, cavemanMode)];
 
+  }
   // If user configured a real external BYOK API key (OpenAI/Anthropic), call that provider
   if (provider.kind !== 'HARNESS' && provider.apiKey?.trim()) {
     try {
